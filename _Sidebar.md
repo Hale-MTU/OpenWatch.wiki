@@ -18,6 +18,6 @@
 - [[OpenWatch 0.1.1|OpenWatch-0.1.1]]
 
 **Project**
-- [[Changelog|Changelog]]
-- [[OpenWatch Privacy Policy|Privacy-Policy]]
 - [[Agents|Agents]]
+- [[Changelog|Changelog]]
+- [[Privacy Policy|Privacy-Policy]]
