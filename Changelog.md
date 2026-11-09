@@ -1,0 +1,8 @@
+## 0.1.1 - 2026-11-07
+
+### English
+
+- **First release.** The devices half of OpenVitals as its own app: Garmin watches over Garmin's own Bluetooth protocol, Wear OS watches through the OpenWatch watch app, and the Xiaomi S400 and S400 Pro scales, all written to Health Connect. No account, no cloud, no internet permission.
+
+---
+_Generated from [`CHANGELOG.md`](https://github.com/Hale-MTU/OpenWatch/blob/main/CHANGELOG.md). Edit it there; changes made here are overwritten._
