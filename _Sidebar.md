@@ -12,6 +12,7 @@
 **Engineering**
 - [[Architecture|Architecture]]
 - [[Development|Development]]
+- [[Samsung services on the watch: sources, privacy, and the SDK|Samsung-services-on-the-watch-sources-privacy-and-the-SDK]]
 - [[Sleep minute features (SM line, version 3)|Sleep-minute-features-SM-line-version-3]]
 
 **Releases**
