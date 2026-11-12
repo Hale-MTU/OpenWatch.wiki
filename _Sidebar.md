@@ -16,9 +16,16 @@
 - [[Samsung services on the watch: sources, privacy, and the SDK|Samsung-services-on-the-watch-sources-privacy-and-the-SDK]]
 - [[Sleep minute features (SM line, version 3)|Sleep-minute-features-SM-line-version-3]]
 
+**Proposals**
+- [[Watch: Automatic Activity Detection, More From The Sensors, Workout UI|Watch-Automatic-Activity-Detection-More-From-The-Sensors-Workout-UI]]
+
 **Releases**
 - [[OpenWatch 0.3.0|OpenWatch-0.3.0]]
 - [[OpenWatch 0.1.1|OpenWatch-0.1.1]]
+
+**Research**
+- [[Research spike: raw PPG and HRV on the watch without the Samsung Health SDK|Research-spike-raw-PPG-and-HRV-on-the-watch-without-the-Samsung-Health-SDK]]
+- [[Research: which Galaxy Watch7 sensors an app can read without the Samsung SDK|Research-which-Galaxy-Watch7-sensors-an-app-can-read-without-the-Samsung-SDK]]
 
 **Project**
 - [[Agents|Agents]]
