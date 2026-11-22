@@ -19,8 +19,11 @@ OpenWatch seams noted.
 - UI stack: Jetpack Compose + Material 3 + Navigation Compose + `ViewModel` + coroutines.
 - Health data backend: the Health Connect AndroidX client, behind
   [`HealthConnectGateway`](https://github.com/Hale-MTU/OpenWatch/blob/main/app/src/main/kotlin/tech/mmarca/openwatch/healthconnect/HealthConnectGateway.kt).
-- Room is at version 1, with three tables: `garmin_wellness_samples`, `garmin_sleep_minutes`,
-  `scale_weigh_ins`.
+- Room is at version 2, with five tables: `devices` (the registry) and `device_state` (what an
+  integration keeps per device, gone with its device), and `garmin_wellness_samples`,
+  `garmin_sleep_minutes`, `scale_weigh_ins`, each keyed by the device's id salt as well
+  (`OpenWatchMigrations.MIGRATION_1_2`; a family's first device has the empty salt, so the rows
+  from before belong to it).
 
 ### Top-Level Package Map
 
@@ -34,7 +37,7 @@ OpenWatch seams noted.
 | `link/` | The OpenLink host: the exported service, the device list and profile as OpenLink shows them, recording sessions and live readings for another app. |
 | `healthconnect/` | `HealthConnectGateway`, `ActivityRecordWriter`, the sync gate, intents and availability. |
 | `activityimport/` | FIT activity files into `ActivityWriteRequest`s. |
-| `data/local`, `data/repository` | Room, the repositories and the SharedPreferences stores. |
+| `data/local`, `data/repository` | Room, the repositories and the SharedPreferences stores. `BleDeviceRepository` is the device registry: the `devices` table read once into memory, every read answered from there (the first waits for the load) and every change written behind it in order on the registry's own thread; the JSON in `ble_sensor_devices` it replaced is imported once and left in place. It gives a family's first device the empty id salt and each later one its own. |
 | `comaps/` | The CoMaps guidance feed a Garmin watch relays. |
 | `sensors/ble/` | The BLE discovery scan the add-watch flow uses, and the GATT UUIDs. |
 | `core/` | `ScreenError`, `UnitFormatter`, the OS permissions service, the dispatcher provider and the foreground gate. |
