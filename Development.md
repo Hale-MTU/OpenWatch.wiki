@@ -1,7 +1,7 @@
 ## Build
 
-The phone app, the watch app, the pure-Kotlin link and the domain module build with the
-Gradle wrapper. JDK 17 or 21, the Android platform 37 and build-tools 37.0.0.
+The phone app, the watch app and its pure core, the pure-Kotlin link and the domain module
+build with the Gradle wrapper. JDK 17 or 21, the Android platform 37 and build-tools 37.0.0.
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -27,11 +27,13 @@ module's tests, since both apps compile it.
 
 ```bash
 ./gradlew verifyCi        # the phone app and the domain module: unit tests, translations, duplicate classes, android-test compile, lint
-./gradlew verifyWearCi    # the watch app: unit tests, lint, build, android-test compile, and :app's architecture tests
+./gradlew verifyWearCi    # the watch app and its pure core: unit tests, lint, build, android-test compile, and :app's architecture tests
 ```
 
 `verifyCi` is three tasks that CI runs as separate jobs: `verifyCiUnitTest`,
-`verifyCiPreflight` and `verifyCiLint`. The phone app's tests run on the `ci` build type.
+`verifyCiPreflight` and `verifyCiLint`. The phone app's tests run on the `ci` build type. So do
+the watch app's unit tests and lint, on the watch's own `ci` type; its build and the
+instrumented tests' compile stay on `debug`, the type a run on a watch installs.
 
 The verify workflow (`.github/workflows/verify.yml`) diffs a pull request or push against
 its base and runs the phone jobs for anything outside `wear/` and the watch job for `wear/`,
@@ -87,7 +89,8 @@ The warnings that were there when that was switched on are in each module's
 entry that was fixed is reported as such and can be dropped by regenerating:
 
 ```bash
-./gradlew :app:updateLintBaselineCi :domain:updateLintBaselineCi :wear:updateLintBaselineDebug
+./gradlew :app:updateLintBaselineCi :domain:updateLintBaselineCi :wear:updateLintBaselineCi \
+  :wear:recording-core:updateLintBaseline
 ```
 
 Two kinds of check are off on purpose. The version checks (`GradleDependency`,
@@ -101,7 +104,8 @@ Every module locks its dependencies (`dependencyLocking`, in `build-logic/`). Af
 dependency change, regenerate the module's lockfile and commit it:
 
 ```bash
-./gradlew :app:dependencies :domain:dependencies :wear:dependencies :wearlink:dependencies --write-locks
+./gradlew :app:dependencies :domain:dependencies :wear:dependencies :wear:recording-core:dependencies \
+  :wearlink:dependencies --write-locks
 ```
 
 ## Dependency Verification
@@ -140,13 +144,20 @@ languages; a string added between releases shows in English until the release tr
 The watch app in `wear/` shares the phone app's `applicationId`, `tech.mmarca.openwatch`,
 so a store lists it as a form factor of OpenWatch rather than a second app. The Kotlin
 namespace is `tech.mmarca.openwatch.wear`. The debug build type adds the same `.debug` suffix
-as the phone app, so a debug watch pairs with a debug phone.
+as the phone app, so a debug watch pairs with a debug phone. The `ci` type, the watch gate's,
+adds `.ci` as the phone's does; nothing installs either app's `ci` build.
 
 One listing means one versionCode space. The watch owns the range `2000000001` to
 `2099999999`; phone codes stay below it. `wear/build.gradle.kts` reads
 `OPENWATCH_WEAR_VERSION_CODE` and `OPENWATCH_WEAR_VERSION_NAME` the way the phone build reads
 `OPENWATCH_VERSION_CODE` and `OPENWATCH_VERSION_NAME`, and fails the build when the code is
 outside the watch range.
+
+The watch app's code that needs no Android (the recorder plan, the sleep minutes and the
+sleep hold, the step and ascent minutes, the retention warning, the workout tracker, the tiles'
+day) is the module `:wear:recording-core`, in `wear/recording-core/`: plain Kotlin, so its tests
+run on the JVM without Robolectric. A class goes there when it needs no Android API and no
+sensor, preference or store; [architecture.md](Architecture) lists what it holds.
 
 The watch's instrumented tests (`wear/src/androidTest` and `wear/src/sharedTest`: the metric
 store against real SQLite, the recorded Samsung parcels) run in CI on a Wear OS emulator

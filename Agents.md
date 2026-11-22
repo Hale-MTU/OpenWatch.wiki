@@ -32,9 +32,11 @@ cannot be edited here, nor the reverse. Both apps may be installed side by side.
   calculations OpenWatch and OpenVitals share (the Wear OS night and resting heart rate, body
   composition, workout and walking energy, the watch's HRV and respiratory rate from the raw
   PPG, the floors credit) and the models they read, as plain Kotlin under
-  `tech.mmarca.healthcalculations`. `:domain` and `:wear` depend on it; its own `AGENTS.md`
-  holds its rules.
-- `wear/` — the watch app, no DI. `wearlink/` — the protocol, pure JVM.
+  `tech.mmarca.healthcalculations`. `:domain`, `:wear` and `:wear:recording-core` depend on it;
+  its own `AGENTS.md` holds its rules.
+- `wear/` — the watch app, no DI. `wear/recording-core/` — its pure core (`:wear:recording-core`):
+  what the recorders decide and compute, with the watch app's packages, pure JVM. `wearlink/` —
+  the protocol, pure JVM.
 - `build-logic/` — the convention plugins (SDK levels, signing, build types, lint, locking) the
   modules apply by id; an included build.
 
@@ -84,10 +86,12 @@ Do not break these without an explicit decision.
 - **The ratchets hold.** `DevicesLayeringTest` (no `@Module` under `devices/`),
   `CompanionPairingWiringTest` (an Activity calls `attachToActivity`),
   `GarminSessionConfinementTest`, `FileSizeRatchetTest` (800 lines, with a ceiling list),
-  `NoRunBlockingRatchetTest`, `SuspendRunCatchingRatchetTest`, `GattConnectionRatchetTest`,
-  `PackageDirectionTest` (which package may import which), `LogCallersRatchetTest` (which
-  files may write to the log) and `HealthPermissionsTest`. The file-size, `runBlocking` and
-  log ratchets cover the watch app too. When one fails, fix the code, not the test.
+  `FunctionLengthRatchetTest` (the count over 150 lines only falls), `NoRunBlockingRatchetTest`,
+  `SuspendRunCatchingRatchetTest`, `GattConnectionRatchetTest`, `PackageDirectionTest` (which
+  package may import which), `LogCallersRatchetTest` (which files may write to the log) and
+  `HealthPermissionsTest`. The file-size, function-length, `runBlocking` and log ratchets cover
+  the watch app and `:wear:recording-core` too, and `WearPackageDirectionTest` holds the watch
+  app's package direction. When one fails, fix the code, not the test.
 - **A health permission is in the catalog, or it is not declared.**
   `healthconnect/HealthDataCatalog` lists every health permission of both manifests by the
   device its data comes from; the app shows that list, and `HealthPermissionsTest` holds the
