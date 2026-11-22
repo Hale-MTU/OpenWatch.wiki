@@ -16,8 +16,10 @@ cannot be edited here, nor the reverse. Both apps may be installed side by side.
 
 - `app/src/main/kotlin/tech/mmarca/openwatch/`
   - `devices/` — the device layer: `core` (ports, the radio lease, companion pairing, the
-    sync port), `garmin` (the GFDI protocol stack and its wellness import), `wearos` (the
-    phone side of the watch app), `xiaomi` (the scale), `notifications`, `media`, `weather`.
+    sync port), `garmin` (the GATT client, the links, stores and wellness import around the
+    protocol module), `wearos` (the
+    phone side of the watch app), `xiaomi` (the scale's scan, store and writes around its codec
+    module), `notifications`, `media`, `weather`.
     No Compose, no navigation, no Hilt module.
   - `features/` — the screens: `home`, `watches`, `scales`, `healthconnect`, `settings`.
   - `healthconnect/` — `HealthConnectGateway`, the one class that touches the client, and
@@ -26,14 +28,34 @@ cannot be edited here, nor the reverse. Both apps may be installed side by side.
   - `data/` — the Room database (three tables), the repositories and the preference stores.
   - `comaps/`, `sensors/ble/` — the CoMaps guidance feed and the BLE discovery scan.
   - `di/` — the Hilt modules. `DevicesModule` is the only place a `devices/` class is bound.
-- `domain/` — pure code with the same package names: `core/fit`, `core/geo`, `domain/model`,
-  `domain/preferences`.
+- `core/model` (`:core:model`) and `core/fit` (`:core:fit`) — pure Kotlin on the JDK, with
+  the app's package names: `domain/model`, `domain/preferences` and `core/geo` in the first, the
+  FIT codec `core/fit` in the second. The unit-system provider that reads the platform's locale
+  data is the app's (`core/presentation/LocaleUnitSystemProvider`). `:core:model` also holds the
+  plain values the device protocols read from the platform sources (`WeatherSnapshot`,
+  `NotificationMsg`) and `runSuspendCatching`.
+- `core/devices-api` (`:core:devices-api`) — the device contracts in `devices/core`, pure
+  Kotlin: `DeviceFamily` and `DeviceFamilies`, `DeviceFeature`, live readings, the classifiers,
+  `BleUuids`, `WatchPairingPort`, `CompanionPresenceObserver`, the sync port and its outcome and
+  failure types, the auto-sync interval, `SyncWakeLock`, the record id salt. Its test fixtures
+  are the shared fakes (`FakeDeviceSyncPort`, `FakeWatchPairing`, `FakeDeviceFamily`).
+- `core/health-api` (`:core:health-api`) — how the devices talk to Health Connect, as
+  contracts: the record sink `HealthRecordStore` and its write helpers (`ImportedRecordWrites`),
+  the strict reads `HealthConnectReads`, the paused-sync exception and the rate-limit check. An
+  Android library, since the records are Health Connect's types. Its test fixture is
+  `FakeHealthRecordStore`. The gateway and `ImportedRecordRepository` implement it in `:app`.
+- `devices/garmin/protocol` (`:devices:garmin:protocol`) — the Garmin protocol, pure Kotlin with
+  `explicitApi()` and the app's package names: bytes, COBS, GFDI, protobuf, the multi-link
+  transport, the session, file sync, the uploads and the FIT wellness decoder. Its test
+  fixtures hold the FIT test bytes the app's import tests use.
+- `devices/xiaomi/protocol` (`:devices:xiaomi:protocol`) — the S400 scale's codec, the same
+  way: MiBeacon v5 framing, AES-CCM under the bind key, the weigh-in object, the scan filters.
 - `health-calculations/` — a git submodule and composite build, like `openlink/`: the health
   calculations OpenWatch and OpenVitals share (the Wear OS night and resting heart rate, body
   composition, workout and walking energy, the watch's HRV and respiratory rate from the raw
   PPG, the floors credit) and the models they read, as plain Kotlin under
-  `tech.mmarca.healthcalculations`. `:domain`, `:wear` and `:wear:recording-core` depend on it;
-  its own `AGENTS.md` holds its rules.
+  `tech.mmarca.healthcalculations`. `:core:model` (and through it `:app`), `:wear` and
+  `:wear:recording-core` depend on it; its own `AGENTS.md` holds its rules.
 - `wear/` — the watch app, no DI. `wear/recording-core/` — its pure core (`:wear:recording-core`):
   what the recorders decide and compute, with the watch app's packages, pure JVM. `wearlink/` —
   the protocol, pure JVM.
@@ -60,8 +82,9 @@ Do not break these without an explicit decision.
   `NOTIFICATIONS`. A scan opens no link and takes no lease.
 - **One companion device service.** `OpenWatchCompanionDeviceService` is the primary one; it
   fans out to every `CompanionPresenceObserver` bound `@IntoSet` in `DevicesModule`.
-- **Health Connect is reached through `HealthConnectGateway` only.** Every device write goes
-  through `ImportedRecordRepository.insertImportedRecords` with a deterministic
+- **Health Connect is reached through `HealthConnectGateway` only.** A device takes the
+  contracts of `:core:health-api`, never the gateway: it reads through `HealthConnectReads` and
+  every device write goes through the record sink, `ImportedRecordRepository.insertImportedRecords`, with a deterministic
   `clientRecordId`, so a re-sync upserts; the gateway's reads throw on failure, they never
   return an empty answer that would pass for "no data". There is no rate-limit backoff: the
   devices issue a handful of reads per sync. Add one only once a refusal is seen.
@@ -104,7 +127,7 @@ Do not break these without an explicit decision.
 - Protocol changes for the Wear OS link go in `:wearlink`, never into a copy.
 - A new device integration implements the `devices/core` ports, takes a radio lease around
   every BLE link, keeps its protocol code transport-free, and is bound in `di/DevicesModule`.
-- A health calculation goes into health-calculations, not into `:domain`, `:wear` or a
+- A health calculation goes into health-calculations, not into `:core:model`, `:wear` or a
   feature: one copy, so both apps give the same number. Moving the submodule changes
   OpenVitals' numbers too, so it moves in both apps together.
 - Keep the copied code close to OpenVitals where it can be: a fix that applies to both
@@ -113,7 +136,7 @@ Do not break these without an explicit decision.
 
 ## Verification
 
-`./gradlew verifyCi` (phone app and domain) and `./gradlew verifyWearCi` (watch app), or
+`./gradlew verifyCi` (phone app and its modules) and `./gradlew verifyWearCi` (watch app), or
 `scripts/ci-android-gradle.sh <task>` on a machine without the SDK pieces set up. The
 instrumented tests run on emulators on every push to `main` (`.github/workflows/android-test.yml`);
 a test that needs real hardware carries `@RequiresDevice`. See

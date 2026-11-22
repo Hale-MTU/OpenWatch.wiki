@@ -9,11 +9,15 @@ OpenWatch seams noted.
 
 - App namespace: `tech.mmarca.openwatch`
 - Build logic: `build-logic/`, an included build with the convention plugins every module applies (`openwatch.android.application`, `openwatch.android.library`, `openwatch.jvm.library`): SDK levels, Java 17, signing from the environment, the debug, release and nightly build types, lint and dependency locking. A module's own file holds only what is its own (version codes, the `ci` type, the diagnostics flag). A change there must leave the release APKs byte-identical; compare their hashes before and after.
-- Project shape: five Gradle modules. The phone app is `:app`; `:domain` holds the pure code
-  the app depends on; `:wear` is the Wear OS watch app with its own CI gate; `:wearlink` is
-  the pure-Kotlin link both apps depend on. Package names are the same across `:app` and
-  `:domain`. The health calculations, shared with OpenVitals, come from the
-  `health-calculations/` submodule, a composite build (below).
+- Project shape: ten Gradle modules. The phone app is `:app`; `:core:model` and `:core:fit`
+  hold the pure code the app depends on (below); `:core:devices-api` the device contracts
+  ([`devices/core`](#devicescore)); `:core:health-api` how the devices talk to Health Connect
+  ([rule 3](#3-health-connect-is-reached-through-healthconnectgateway-only)); `:devices:garmin:protocol` and
+  `:devices:xiaomi:protocol` are the Garmin protocol and the S400 codec, pure Kotlin
+  ([`devices/garmin`](#devicesgarmin), [`devices/xiaomi`](#devicesxiaomi)); `:wear` is the Wear OS watch app
+  with its own CI gate; `:wearlink` is the pure-Kotlin link both apps depend on. Package names
+  are the same across `:app` and the modules under `core/` and `devices/`. The health calculations, shared with OpenVitals,
+  come from the `health-calculations/` submodule, a composite build (below).
 - The watch app's pure core is `:wear:recording-core`, plain Kotlin in `wear/recording-core/`
   with the watch app's package names; only `:wear` depends on it (below).
 - Dependency wiring: Hilt in `:app`, rooted at `OpenWatchApp`; modules are `di/AppModule.kt`,
@@ -68,6 +72,8 @@ Where the copied code met an OpenVitals class that did not come along, it meets 
 
 Vendor-neutral ports plus the two things every integration shares.
 
+The contracts are their own module, `:core:devices-api` (`core/devices-api`, pure Kotlin, same packages, linted as in the app): `DeviceClassification`, `DeviceScanClassifier`, `DeviceFamily` (with `DeviceFamilies`, `DeviceFeature` and the live readings), `RecordIds`, `ble/BleUuids`, `pairing/WatchPairingPort`, `pairing/CompanionPresenceObserver`, and in `sync/` the port and its types (`DeviceSyncPort`, `SyncFailure`), `CompositeDeviceSyncPort`, `AutoSyncInterval` and the `SyncWakeLock` seam. What holds Android stays in `:app`: the radio lease (`RadioLease`, `RadioLeaseUse`), `DeviceLog`, `ble/BlePermissions`, the pairing and companion implementations, and in `sync/` `DeviceSyncController`, `SyncBudget`, `AndroidSyncWakeLock`, the schedule and its worker, and `EstimatedSleepRecord`. `DeviceFamilies` keeps its `@Inject` constructor (javax.inject); Dagger in `:app` generates its factory. The module's test fixtures are the fakes the tests share: `sync/FakeDeviceSyncPort`, `pairing/FakeWatchPairing` and `FakeDeviceFamily`.
+
 - [`RadioLease.kt`](https://github.com/Hale-MTU/OpenWatch/blob/main/app/src/main/kotlin/tech/mmarca/openwatch/devices/core/RadioLease.kt) — `RadioLeaseRegistry`, one injected singleton for the process, a lease keyed **per Bluetooth address**. Two holders on different peripherals is allowed by design; two holders on the same peripheral is not.
 - [`RadioLeaseUse.kt`](https://github.com/Hale-MTU/OpenWatch/blob/main/app/src/main/kotlin/tech/mmarca/openwatch/devices/core/RadioLeaseUse.kt) — `registry.withRadioLease(address, owner) { ... }`, `RadioLeaseBusyException`, and `object RadioLeaseOwner` with the five owner tags: `SYNC`, `FIND`, `SETTINGS`, `NOTIFICATIONS`, `PROBE`. They are strings rather than an enum because they appear in logcat.
 - `DeviceClassification.kt` / `DeviceScanClassifier.kt` — `DeviceClassifier` and `DeviceScanClassifier` function interfaces; the first non-null classification wins, otherwise the device is a plain sensor.
@@ -78,7 +84,7 @@ Vendor-neutral ports plus the two things every integration shares.
 
 ### `devices/garmin`
 
-The GFDI protocol stack, bottom to top. Everything above the GATT client is transport-free and unit-testable:
+The GFDI protocol stack, bottom to top. Everything above the GATT client is transport-free and unit-testable, and most of it is its own module (below the table):
 
 | Layer | Files |
 |---|---|
@@ -93,6 +99,10 @@ The GFDI protocol stack, bottom to top. Everything above the GATT client is tran
 | Settings link | `GarminSettingsLink`, `GarminSettingsService`, `GarminSettingsModel` |
 | Device screen | `GarminWatchOptions`: the watch's switches as one flow that reads `GarminDeviceStateStore` again after each change (`changes`), and setters that go to the bridge, the relays or the store |
 | Onboarding | `OnboardGarminWatchUseCase`, `GarminDeviceClassifier`, `GarminDeviceNames`, `GarminPhoneIdentity` |
+
+The protocol module, `:devices:garmin:protocol` (`devices/garmin/protocol`), is plain Kotlin with `explicitApi()`, in the same packages, and Android lint checks it as it did in the app (`com.android.lint`; the one baseline entry it took along is `GarminAgpsFile`'s). It holds every file of the table that touches neither Android nor the rest of the app: the byte primitives, `GarminLog` (without its logcat sink), framing, the messages and capabilities, the transports above the GATT client (`GarminTransport`, `GarminV1Transport`, `GarminMlTransport`, `GarminMlServiceChannel`, `GarminMlrChannel`, `GarminUuids`), the session, its responders, stage timers and held-sync owner, the protobuf transport and services (HTTP proxy, weather, OAuth, calendar, core location, A-GPS), file sync (`GarminDirectory`, `GarminFileSyncProtocol`, `GarminFileSyncTransfer`, `GarminFileTypes`, `GarminFileDates`, `GarminFileStore`), the uploads (`GarminFileUploader`, alarms, locations), the settings model and service, the notification messages and actions and GNCS, music messages, the realtime and navigation notices, the device names, and the FIT wellness decoders `wellness/GarminFitWellness` and `wellness/FitWellnessExtras`. `:app` keeps what holds a radio, a `Context` or Health Connect: `GarminGattClient`, `GarminGattProbe`, the radio link, the notification link, forwarder and bridge, the settings link, the music and navigation relays, the stores on SharedPreferences (`GarminDeviceStateStore`, `GarminCounterWatermarkStore`, `GarminAgpsStore`) and the injected in-memory `GarminRealtimeStore`, the platform sources (`GarminCalendarSource`, `GarminPhoneLocationSource`, `GarminFindPhoneRinger`), the importers and the Health Connect mapping (`GarminActivityImporter`, `GarminDownloadImport`, `GarminLocalData`, `wellness/FitWellnessImport`, `FitWellnessExtrasImport`, `FitWellnessImporter`, `GarminSleepEstimation`), the family, the onboarding, the watch options and `GarminDeviceClassifier`.
+
+Three edges were cut for the move, none of them a behaviour: `GarminLog.installLogcatSink` is an extension in the app (`GarminLogcatSink.kt`); `GarminPhoneLocationSource` left `GarminCoreLocation.kt` for a file of its own; `garminFileStore(context)`, which puts the store under the app's files dir, is the app's (`GarminFileStoreDirectory.kt`). The values the protocol takes from the platform sources, `WeatherSnapshot` (its JSON form stays in the app, `WeatherSnapshotJson.kt`) and `NotificationMsg`, and `runSuspendCatching` are `:core:model`'s. The weather and OAuth answers of the HTTP proxy are org.json: the module compiles against the reference build (`compileOnly`) and runs on the copy Android ships, so it uses only the calls that copy has. The module's test fixtures hold `wellness/FitTestBytes`, which the app's wellness import tests share.
 
 Notes worth carrying:
 
@@ -150,7 +160,7 @@ The Xiaomi Body Composition Scale S400. The scale takes no connection: it broadc
 
 | Layer | Files |
 |---|---|
-| Decoding, transport-free | `AesCcm` (RFC 3610 on the AES block cipher: Android ships no CCM), `S400Beacon` (header rules, nonce, the weigh-in object, the scan-filter bytes) |
+| Decoding, transport-free | `AesCcm` (RFC 3610 on the AES block cipher: Android ships no CCM), `S400Beacon` (header rules, nonce, the weigh-in object, the scan-filter bytes), `XiaomiDevices` (`isXiaomiScale`): the module `:devices:xiaomi:protocol` (`devices/xiaomi/protocol`), plain Kotlin with `explicitApi()`, linted as in the app. The scan filter type, `devices/core/ServiceDataFilter`, is `:core:model`'s, since the companion pairing builds its dialog's filters from it too |
 | Health Connect mapping | `S400WeighInImport` (record kinds, ids, record time) |
 | Listening | `ScaleScanRadio` (the one file here touching `android.bluetooth.le`; `devices/core/pairing/CompanionDevicePairing` builds the dialog's filters), `ScaleScanReceiver`, `XiaomiScaleListener` (also the `CompanionPresenceObserver`), `ScaleListeningService` and its `ScaleForeground` port, `ScaleListenerWorker`, `ScaleLog` |
 | Pipeline | `ScaleWeighInIngest` (decode, fold into Room, write), `ScaleWeighInWriter` (Room to Health Connect, retries, delete) |
@@ -181,15 +191,18 @@ Notes worth carrying:
 
 The BLE discovery scan the add-watch flow uses lives in `sensors/ble`, trimmed to discovery: OpenWatch streams no live sensor.
 
-## Module `:domain`
+## Modules `:core:model` and `:core:fit`
 
-The app-local code that nothing in the rest of the phone app sits below, in `domain/`: the packages `domain/model` (the device, sleep-minute and scale models) and `domain/preferences`, and the primitives `core/fit` (the FIT codec) and `core/geo` (coordinate parsing). Package names are unchanged, so an import does not say which module a class is in. `:app` depends on it. The calculations it held (the sleep and walking estimators, body composition, workout energy) moved to [health-calculations](#health-calculations-composite-build-health-calculations), which it takes as an `api` dependency.
+The app-local code that nothing in the rest of the phone app sits below, in two pure-Kotlin modules (`openwatch.jvm.library`, JDK only, no Android):
 
-It is an Android library, not plain Kotlin: `SystemUnitSystemProvider` reads the platform's locale data, and Android lint then still checks it. It has the app's build types (`ci`, `nightly`), so the app's `ci` variant takes the module's `ci` variant and the module's tests and lint run on that one compile. Nothing in it is injected: it holds no Hilt module, and its classes are constructed by the app's repositories and the app's `di/` modules.
+- `core/model` (`:core:model`): the packages `domain/model` (the device, sleep-minute, scale and activity models), `domain/preferences` (the unit and theme choices, and the `SystemUnitSystemProvider` interface) and `core/geo` (coordinate parsing); the plain values the device protocols take from the platform sources, `devices/weather/WeatherSnapshot` and `devices/notifications/NotificationMessages`, and the scan filter `devices/core/ServiceDataFilter`; and `core/performance/RunSuspendCatching`. The calculations it once held (the sleep and walking estimators, body composition, workout energy) are [health-calculations](#health-calculations-composite-build-health-calculations)', which it takes as an `api` dependency, since the activity models carry its route and lap types.
+- `core/fit` (`:core:fit`): the FIT container codec, package `core/fit`: the decoder, the encoder, the CRC, the 16-bit float. What a record means stays with the code that reads it.
 
-The wear sleep fixtures the app's Wear OS sync tests use are health-calculations' test fixtures (`testFixtures("tech.mmarca.healthcalculations:health-calculations")`); this module has none of its own.
+Package names are unchanged, so an import does not say which module a class is in. `:app` depends on both. The one piece of `domain/preferences` that reads the platform, the locale's measurement system, is the app's `core/presentation/LocaleUnitSystemProvider`, bound to the interface in `di/AppModule`. Nothing in either module is injected: they hold no Hilt module, and their classes are constructed by the app's repositories and the app's `di/` modules.
 
-The module exists for the build: the app's lint and tests no longer cover these lines, and a change elsewhere leaves this module's compile, lint and test results in the build cache. What does not belong here: anything with an inbound dependency from `data/`, `healthconnect/` or `features/` (`domain/query` and `domain/usecase` stay in `:app` for that reason), resources, and Hilt wiring.
+The wear sleep fixtures the app's Wear OS sync tests use are health-calculations' test fixtures (`testFixtures("tech.mmarca.healthcalculations:health-calculations")`); these modules have none of their own.
+
+The modules exist for the build and for the boundary: a change elsewhere leaves their compile and test results in the build cache, and the compiler, not a test, keeps Android and the rest of the app out of them. Their tests are plain JUnit (`:core:model:test`, `:core:fit:test`, in `verifyCiUnitTest`, as are `:core:devices-api:test`, `:devices:garmin:protocol:test` and `:devices:xiaomi:protocol:test`; `:core:health-api`, an Android library, runs `testCiUnitTest` and `lintCi`), and Android lint still checks them, the contracts and the protocol modules (`com.android.lint` with the app's rules, each module's `lint` in `verifyCiLint`), without its API-level check (see [development.md](Development#lint)). What does not belong here: anything with an inbound dependency from `data/`, `healthconnect/` or `features/`, resources, and Hilt wiring. The architecture ratchets walk them through `LibraryModuleRoots` in the app's architecture tests, and `LibraryModuleRootsTest` fails on a module under `core/` or `devices/` that is not listed there.
 
 ## Shared module `:wearlink`
 
@@ -220,13 +233,13 @@ The source ratchets in `:app`'s architecture tests (file size, function length, 
 
 ## health-calculations (composite build `health-calculations/`)
 
-The health calculations OpenWatch and OpenVitals share live in their own repository, [Hale-MTU/health-calculations](https://github.com/Hale-MTU/health-calculations), a git submodule at `health-calculations/` taken as a composite build (`includeBuild("health-calculations")`, dependency `tech.mmarca.healthcalculations:health-calculations`). It is plain Kotlin on the JDK with no dependency, so the phone app and the watch app take the same code: `:domain` with `api` (so `:app` sees it), `:wear` and `:wear:recording-core` with `implementation`.
+The health calculations OpenWatch and OpenVitals share live in their own repository, [Hale-MTU/health-calculations](https://github.com/Hale-MTU/health-calculations), a git submodule at `health-calculations/` taken as a composite build (`includeBuild("health-calculations")`, dependency `tech.mmarca.healthcalculations:health-calculations`). It is plain Kotlin on the JDK with no dependency, so the phone app and the watch app take the same code: `:core:model` with `api` (so `:app` sees it), `:wear` and `:wear:recording-core` with `implementation`.
 
 The submodule's pointer must name a commit on the library's default branch: merge the library's pull request first, then move the pointer, here and in OpenVitals. A pointer at a commit that only a pull request branch holds builds until that branch is deleted, and then no fresh clone can check the submodule out. `scripts/ci-submodule-pointers.sh` checks every submodule and is a job of the gate (`submodule-pointers` in `verify.yml`), so a pull request that points at an unmerged library branch stays red until the library is merged.
 
 The phone app reads its `insights` (the Wear OS night, the nocturnal resting heart rate, body composition, workout and walking energy, the activity type a file names), its `model` (the exercise session, the sleep-minute rows) and its `preferences` (the body profile). The watch reads its `signal` package (beats from the PPG, RMSSD, respiratory rate, the accelerometer's minute features, the Samsung inter-beat intervals) and `insights/AscentCredit`, which the phone's floors import reads too, so both count the same climb. The recorders, holds and gates that decide when a sensor runs stay in the watch app (`:wear`, the pure ones in `:wear:recording-core`): they control the device, they compute no figure.
 
-Health Connect's exercise and segment types are copied in the library under their Health Connect names; `ExerciseTypeMirrorTest` in `:domain` checks every value against the real classes, both ways. A calculation is changed in the library and reaches the apps when the submodule moves; it moves in OpenVitals in the same step, so both apps give the same number.
+Health Connect's exercise and segment types are copied in the library under their Health Connect names; `ExerciseTypeMirrorTest` in `:app`, the module with Health Connect on its test classpath, checks every value against the real classes, both ways. A calculation is changed in the library and reaches the apps when the submodule moves; it moves in OpenVitals in the same step, so both apps give the same number.
 
 ## OpenLink host (`link/`, composite build `openlink/`)
 
@@ -319,7 +332,14 @@ on the Classic radio and takes no lease either.
 ### 3. Health Connect is reached through `HealthConnectGateway` only
 
 [`HealthConnectGateway`](https://github.com/Hale-MTU/OpenWatch/blob/main/app/src/main/kotlin/tech/mmarca/openwatch/healthconnect/HealthConnectGateway.kt)
-is the one class that holds the client. The devices write through
+is the one class that holds the client. A device never takes it: it takes the contracts of
+`:core:health-api` (`core/health-api`, an Android library since Health Connect's records are
+the signatures), bound in `di/RepositoryModule`. It reads through `HealthConnectReads`, which
+the gateway implements, and writes through the record sink `HealthRecordStore`, which
+`ImportedRecordRepository` implements, with the helpers of `ImportedRecordWrites.kt` (outcomes
+per record, batches of at most `MaxRecordsPerInsert`). The paused-sync exception and
+`isHealthConnectRateLimit` are the module's too; `FakeHealthRecordStore`, its test fixture, is
+Health Connect's writes in memory as measured. The devices write through
 `ImportedRecordRepository.insertImportedRecords` with a deterministic `clientRecordId`, so a
 re-sync upserts; Health Connect replaces a record only when its `clientRecordVersion` is
 higher, so a record that is rewritten as it grows carries a rising version. Activities go
