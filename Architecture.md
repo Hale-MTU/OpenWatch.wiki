@@ -83,7 +83,7 @@ The GFDI protocol stack, bottom to top. Everything above the GATT client is tran
 | Message vocabulary | `GarminMessages`, `GarminCapabilities` |
 | Session | `GarminSession`, `GarminSessionResponders`, `GarminStageTimers`, `GarminHeldSyncOwner`, `GarminProtobufTransport`, `GarminFitCapabilities` |
 | File sync | `GarminWatchSyncService`, `GarminDirectory` (legacy listing), `GarminFileSyncProtocol` and `GarminFileSyncTransfer` (protobuf listing and download), `GarminSyncProtocol`, `GarminFileTypes`, `GarminFileStore`, `GarminDeviceStateStore`, `GarminCounterWatermarkStore`, `GarminActivityImporter` |
-| Wellness import | `wellness/GarminFitWellness` (decode), `wellness/FitWellnessExtras` (Pulse Ox, HRV values, thresholds, scores, restless moments), `wellness/FitWellnessImport` and `wellness/FitWellnessExtrasImport` (mapping), `wellness/FitWellnessImporter` (orchestration) |
+| Wellness import | `wellness/GarminFitWellness` (decode), `wellness/FitWellnessExtras` (Pulse Ox, HRV values, thresholds, scores, restless moments), `wellness/FitWellnessImport` and `wellness/FitWellnessExtrasImport` (mapping; every record auto-recorded by a Garmin watch, `importMetadata`), `wellness/FitWellnessImporter` (orchestration) |
 | Notifications | `GarminNotificationBridge` (also the watch's `CompanionPresenceObserver`), `GarminNotificationForwarder`, `GarminNotificationLink`, `GarminGncsHandler`, `GarminNotificationMessages`, `GarminNotificationActions` |
 | Settings link | `GarminSettingsLink`, `GarminSettingsService`, `GarminSettingsModel` |
 | Onboarding | `OnboardGarminWatchUseCase`, `GarminDeviceClassifier`, `GarminDeviceNames`, `GarminPhoneIdentity` |
@@ -163,7 +163,7 @@ Notes worth carrying:
 
 ### `devices/notifications`
 
-`OpenWatchNotificationListenerService` is the platform `NotificationListenerService`. It reads posted notifications, filters them through the pure `NotificationFilter`, buffers them in the memory-only `NotificationStore`, and hands them to `GarminNotificationBridge`. It touches no Bluetooth; the bridge owns the forwarding. Nothing is written to a file or a database.
+`OpenWatchNotificationListenerService` is the platform `NotificationListenerService`. It reads posted notifications, filters them through the pure `NotificationFilter` against the one setting of what to forward (`WatchNotificationPrefsStore`, which the screen, the listener and the bridge all read; the listener's old copy is adopted once and dropped), buffers them in the memory-only `NotificationStore`, and hands them to `GarminNotificationBridge`. It touches no Bluetooth; the bridge owns the forwarding. Nothing is written to a file or a database.
 
 ### Hilt wiring
 
