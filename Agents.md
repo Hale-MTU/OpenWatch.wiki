@@ -15,30 +15,57 @@ cannot be edited here, nor the reverse. Both apps may be installed side by side.
 ## Map
 
 - `app/src/main/kotlin/tech/mmarca/openwatch/`
-  - `devices/` — the device layer: `core` (ports, the radio lease, companion pairing, the
-    sync port), `garmin` (the GATT client, the links, stores and wellness import around the
-    protocol module), `wearos` (the
-    phone side of the watch app), `xiaomi` (the scale's scan, store and writes around its codec
-    module), `notifications`, `media`, `weather`.
-    No Compose, no navigation, no Hilt module.
   - `features/` — the screens: `home`, `watches`, `scales`, `healthconnect`, `settings`.
   - `healthconnect/` — `HealthConnectGateway`, the one class that touches the client, and
     `ActivityRecordWriter`, the activity write path copied from OpenVitals.
-  - `activityimport/` — FIT activity files into activity write requests.
   - `data/` — the Room database (three tables), the repositories and the preference stores.
-  - `comaps/`, `sensors/ble/` — the CoMaps guidance feed and the BLE discovery scan.
-  - `di/` — the Hilt modules. `DevicesModule` is the only place a `devices/` class is bound.
+  - `sensors/ble/` — the BLE discovery scan.
+  - `di/` — the Hilt modules. `DevicesModule` binds what every family shares and the rules
+    across families (the classifiers' order); each family binds itself in its own module.
+    The device layer itself is the modules under `devices/` (below); the app holds none of it.
 - `core/model` (`:core:model`) and `core/fit` (`:core:fit`) — pure Kotlin on the JDK, with
   the app's package names: `domain/model`, `domain/preferences` and `core/geo` in the first, the
   FIT codec `core/fit` in the second. The unit-system provider that reads the platform's locale
   data is the app's (`core/presentation/LocaleUnitSystemProvider`). `:core:model` also holds the
   plain values the device protocols read from the platform sources (`WeatherSnapshot`,
-  `NotificationMsg`) and `runSuspendCatching`.
+  `NotificationMsg`), `runSuspendCatching`, the injected `DispatcherProvider` and the
+  `@ApplicationScope` qualifier.
 - `core/devices-api` (`:core:devices-api`) — the device contracts in `devices/core`, pure
   Kotlin: `DeviceFamily` and `DeviceFamilies`, `DeviceFeature`, live readings, the classifiers,
   `BleUuids`, `WatchPairingPort`, `CompanionPresenceObserver`, the sync port and its outcome and
-  failure types, the auto-sync interval, `SyncWakeLock`, the record id salt. Its test fixtures
-  are the shared fakes (`FakeDeviceSyncPort`, `FakeWatchPairing`, `FakeDeviceFamily`).
+  failure types, the auto-sync interval, `SyncWakeLock`, the record id salt, and the registry as
+  a device sees it (`data/repository/contract/DeviceRegistry`, which `BleDeviceRepository`
+  implements). Its test fixtures are the shared fakes (`FakeDeviceSyncPort`, `FakeWatchPairing`,
+  `FakeDeviceFamily`, `FakeDeviceRegistry`).
+- `devices/core` (`:devices:core`) — the platform half every device family shares, an Android
+  library in `devices/core`'s packages: the radio lease, `DeviceLog`, the GATT link (`GattLink`:
+  the dial and its redial, the MTU, discovery, notifications, writes) and the BLE scanner
+  (`BleScanner`), companion pairing and its service (`OpenWatchCompanionDeviceService`, in the
+  module's manifest), and the sync controller, its schedule, worker, budget and wake lock; and
+  the phone's sources a watch relays, each in its own package: the notification listener and
+  its filter (`devices/notifications`, with `WatchNotificationPrefsStore`), the media sessions
+  (`devices/media`), the weather broadcasts (`devices/weather`) and the CoMaps guidance feed
+  (`comaps`); the FIT activity file import (`activityimport`) and the app's foreground gate
+  (`core/performance/AppForegroundGate`). Its test fixtures are `FakeSharedPreferences`,
+  `testSeal()` and `activityimport/FitTestFiles`, which the device modules' tests and the app's
+  share.
+- `devices/garmin` (`:devices:garmin`) — the Garmin watches' platform half, a device module: the
+  GATT client over `GattLink`, the radio, notification and settings links, the relays, the
+  stores, the file import into Health Connect, the onboarding, the family, the find-phone
+  notification's strings and receiver, and `GarminModule`, which binds its family, sync port,
+  radio, notification bridge and stores. Its tables' contracts (`GarminWellnessRepository`,
+  `GarminSleepMinuteRepository`) and its one preference (`GarminActivityPreferences`) are its
+  own; the app implements them.
+- `devices/wearos` (`:devices:wearos`) — the phone side of the watch app, a device module: the
+  RFCOMM link and its session cache, the series sync and its Health Connect mapping, the
+  onboarding, the family, the link states' strings, and `WearOsModule`, which binds its family,
+  sync port and node port. The one preference it reads is its own contract
+  (`WearOsSyncPreferences`); `OpenWatchPreferences` implements it.
+- `devices/xiaomi` (`:devices:xiaomi`) — the S400 scale's platform half, a device module: the
+  scan, the receiver and the listening service (in its manifest), the listener and its worker,
+  the store, the pipeline to Room and Health Connect, the strings its notification shows, and
+  `XiaomiScaleModule`, which binds its family, ports and store. The weigh-in table's contract
+  (`ScaleWeighInRepository`) is its own; Room implements it in `:app`.
 - `core/health-api` (`:core:health-api`) — how the devices talk to Health Connect, as
   contracts: the record sink `HealthRecordStore` and its write helpers (`ImportedRecordWrites`),
   the strict reads `HealthConnectReads`, the paused-sync exception and the rate-limit check. An
@@ -78,10 +105,12 @@ Do not break these without an explicit decision.
   is the one service the app starts without a tap. A watch sync runs with no foreground
   service; its process-priority story is the companion association.
 - **One BLE radio, leased per address.** Everything that opens a BLE link takes a lease from
-  `devices/core/RadioLease.kt` under one of the four owner tags: `SYNC`, `FIND`, `SETTINGS`,
-  `NOTIFICATIONS`. A scan opens no link and takes no lease.
+  `devices/core/RadioLease.kt` (`:devices:core`) under one of the four owner tags: `SYNC`, `FIND`,
+  `SETTINGS`, `NOTIFICATIONS`. A scan opens no link and takes no lease. A new GATT device opens
+  its link through `GattLink`, never its own `connectGatt`.
 - **One companion device service.** `OpenWatchCompanionDeviceService` is the primary one; it
-  fans out to every `CompanionPresenceObserver` bound `@IntoSet` in `DevicesModule`.
+  fans out to every `CompanionPresenceObserver` bound `@IntoSet`, by `DevicesModule` or a
+  family's own Hilt module.
 - **Health Connect is reached through `HealthConnectGateway` only.** A device takes the
   contracts of `:core:health-api`, never the gateway: it reads through `HealthConnectReads` and
   every device write goes through the record sink, `ImportedRecordRepository.insertImportedRecords`, with a deterministic
@@ -106,7 +135,13 @@ Do not break these without an explicit decision.
 - **Room is at version 2.** A change means a `MIGRATION_2_3` in `data/local/OpenWatchMigrations`, a bump
   and its case in `OpenWatchDatabaseMigrationTest`, never `fallbackToDestructiveMigration`. The three
   device tables are named as OpenVitals' are, and also key their rows by the device's id salt.
-- **The ratchets hold.** `DevicesLayeringTest` (no `@Module` under `devices/`),
+- **A device family is a module that binds itself** (decision 4, 2026-11). A family in a Gradle
+  module of its own, `:devices:<vendor>`, declares its own Hilt module, which binds its family
+  into the `DeviceFamily` map (`@StringKey` with its persisted name), its ports, stores and
+  startup actors. Only `:app` and those modules declare Hilt modules (not `:devices:core`, a
+  contract or a protocol module, nor the app's `devices/` packages), and a device module
+  depends on no other family, on no feature and not on the app. `DevicesLayeringTest` holds it.
+- **The ratchets hold.** `DevicesLayeringTest` (who declares Hilt modules, see above),
   `CompanionPairingWiringTest` (an Activity calls `attachToActivity`),
   `GarminSessionConfinementTest`, `FileSizeRatchetTest` (800 lines, with a ceiling list),
   `FunctionLengthRatchetTest` (the count over 150 lines only falls), `NoRunBlockingRatchetTest`,
@@ -125,8 +160,10 @@ Do not break these without an explicit decision.
 ## Rules
 
 - Protocol changes for the Wear OS link go in `:wearlink`, never into a copy.
-- A new device integration implements the `devices/core` ports, takes a radio lease around
-  every BLE link, keeps its protocol code transport-free, and is bound in `di/DevicesModule`.
+- A new device integration is a module `:devices:<vendor>` (its pure protocol in
+  `:devices:<vendor>:protocol`): it implements the `devices/core` ports, opens a BLE link only
+  through `GattLink` under a radio lease, keeps its protocol code transport-free, binds itself
+  in its own Hilt module, and is one `implementation` line in the app's build file.
 - A health calculation goes into health-calculations, not into `:core:model`, `:wear` or a
   feature: one copy, so both apps give the same number. Moving the submodule changes
   OpenVitals' numbers too, so it moves in both apps together.
