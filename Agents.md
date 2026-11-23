@@ -4,8 +4,8 @@ The implementation guide for anyone, agent or person, working in this repository
 
 OpenWatch is the devices half of OpenVitals: the Wear OS watch app (`:wear`), the
 phone-to-watch link (`:wearlink`), and a phone app (`:app`) that pairs Garmin and Wear OS
-watches and a Xiaomi S400 scale, writes what they record to Health Connect, and manages
-them. OpenVitals is the dashboard. The two share no code at run time; this repository's
+watches, a Xiaomi S400 scale and devices of the Bluetooth standard health profiles (a heart
+rate strap), writes what they record to Health Connect, and manages them. OpenVitals is the dashboard. The two share no code at run time; this repository's
 device code was copied from OpenVitals 2.16.0 and adapted at a few seams
 (`docs/engineering/architecture.md` lists them).
 
@@ -15,11 +15,12 @@ cannot be edited here, nor the reverse. Both apps may be installed side by side.
 ## Map
 
 - `app/src/main/kotlin/tech/mmarca/openwatch/`
-  - `features/` — the screens: `home`, `watches`, `scales`, `healthconnect`, `settings`.
+  - `features/` — the screens: `home`, `device` (the device route and the generic add flow), `watches`, `scales`,
+    `healthconnect`, `settings`.
   - `healthconnect/` — `HealthConnectGateway`, the one class that touches the client, and
     `ActivityRecordWriter`, the activity write path copied from OpenVitals.
   - `data/` — the Room database (three tables), the repositories and the preference stores.
-  - `sensors/ble/` — the BLE discovery scan.
+  - `sensors/ble/` — the BLE discovery scan the add-a-device flows share.
   - `di/` — the Hilt modules. `DevicesModule` binds what every family shares and the rules
     across families (the classifiers' order); each family binds itself in its own module.
     The device layer itself is the modules under `devices/` (below); the app holds none of it.
@@ -77,6 +78,13 @@ cannot be edited here, nor the reverse. Both apps may be installed side by side.
   fixtures hold the FIT test bytes the app's import tests use.
 - `devices/xiaomi/protocol` (`:devices:xiaomi:protocol`) — the S400 scale's codec, the same
   way: MiBeacon v5 framing, AES-CCM under the bind key, the weigh-in object, the scan filters.
+- `devices/ble-standard` (`:devices:ble-standard`, package `devices/blestandard`) — the devices
+  of the Bluetooth standard health profiles as one family, `BLE_STANDARD`: a heart rate strap,
+  a blood pressure monitor, a weight scale and a glucose meter.
+  Its pairing for the app's add flow, its link over `GattLink`, its live stream and the Health
+  Connect mapping of what it pushes through the `MeasurementSink`; `BleStandardModule` binds it.
+  Its bytes are `:devices:ble-standard:protocol`, pure Kotlin: the measurement characteristics
+  as the specifications lay them out, and the payloads it keeps a measurement in.
 - `health-calculations/` — a git submodule and composite build, like `openlink/`: the health
   calculations OpenWatch and OpenVitals share (the Wear OS night and resting heart rate, body
   composition, workout and walking energy, the watch's HRV and respiratory rate from the raw
@@ -105,8 +113,8 @@ Do not break these without an explicit decision.
   is the one service the app starts without a tap. A watch sync runs with no foreground
   service; its process-priority story is the companion association.
 - **One BLE radio, leased per address.** Everything that opens a BLE link takes a lease from
-  `devices/core/RadioLease.kt` (`:devices:core`) under one of the four owner tags: `SYNC`, `FIND`,
-  `SETTINGS`, `NOTIFICATIONS`. A scan opens no link and takes no lease. A new GATT device opens
+  `devices/core/RadioLease.kt` (`:devices:core`) under one of its owner tags: `SYNC`, `FIND`,
+  `SETTINGS`, `NOTIFICATIONS`, `PROBE`, `LIVE`. A scan opens no link and takes no lease. A new GATT device opens
   its link through `GattLink`, never its own `connectGatt`.
 - **One companion device service.** `OpenWatchCompanionDeviceService` is the primary one; it
   fans out to every `CompanionPresenceObserver` bound `@IntoSet`, by `DevicesModule` or a
@@ -163,7 +171,10 @@ Do not break these without an explicit decision.
 - A new device integration is a module `:devices:<vendor>` (its pure protocol in
   `:devices:<vendor>:protocol`): it implements the `devices/core` ports, opens a BLE link only
   through `GattLink` under a radio lease, keeps its protocol code transport-free, binds itself
-  in its own Hilt module, and is one `implementation` line in the app's build file.
+  in its own Hilt module, and is one `implementation` line in the app's build file. A family
+  whose devices need no flow of their own declares a `DevicePairing` and gets the app's add
+  flow, Home's "Other devices" list and the generic device panel; one that pushes its data
+  hands each measurement to the `MeasurementSink`, which keeps it before Health Connect has it.
 - A health calculation goes into health-calculations, not into `:core:model`, `:wear` or a
   feature: one copy, so both apps give the same number. Moving the submodule changes
   OpenVitals' numbers too, so it moves in both apps together.
