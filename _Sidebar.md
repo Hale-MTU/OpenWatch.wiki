@@ -1,6 +1,7 @@
 **[[Home]]**
 
 **Features**
+- [[Supported devices|Supported-devices]]
 - [[Watches|Watches]]
 
 **How-to**
