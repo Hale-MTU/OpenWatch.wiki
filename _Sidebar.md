@@ -16,6 +16,7 @@
 - [[OpenLink: security fixes, and workouts the watch records itself (proposal)|OpenLink-security-fixes-and-workouts-the-watch-records-itself-proposal]]
 - [[Samsung services on the watch: sources, privacy, and the SDK|Samsung-services-on-the-watch-sources-privacy-and-the-SDK]]
 - [[Sleep minute features (SM line, version 3)|Sleep-minute-features-SM-line-version-3]]
+- [[Watch vendors|Watch-vendors]]
 
 **Proposals**
 - [[Watch: Automatic Activity Detection, More From The Sensors, Workout UI|Watch-Automatic-Activity-Detection-More-From-The-Sensors-Workout-UI]]
