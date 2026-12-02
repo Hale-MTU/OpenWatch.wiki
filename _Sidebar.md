@@ -6,6 +6,7 @@
 
 **How-to**
 - [[Install the Watch App on a Wear OS Watch|Install-the-Watch-App-on-a-Wear-OS-Watch]]
+- [[Watch settings explained|Watch-settings-explained]]
 
 **App**
 - [[Permissions|Permissions]]
