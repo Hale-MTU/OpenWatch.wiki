@@ -26,7 +26,7 @@ Battery figures below come from a Galaxy Watch7 and are for the whole watch; see
 
 ## Sleep
 
-The watch can only record your sleep completely while it stays awake: a sleeping watch hardly reads its motion sensor. So during sleep it holds itself awake and records every minute. It does this while **bedtime mode** is on (on watches without it, Do Not Disturb or theater mode between 21:00 and 09:00), or once it sees you falling asleep: ten still minutes on the wrist with a falling heart rate (twenty by day). It stops when you wake up and move around, take the watch off, put it on the charger, or after ten hours. A look at the watch or the phone does not stop it.
+The watch can only record your sleep completely while it stays awake: a sleeping watch hardly reads its motion sensor. So during sleep it holds itself awake and records every minute. It does this while **bedtime mode** is on (on watches without it, Do Not Disturb or theater mode between 21:00 and 09:00), or once it sees you falling asleep: ten still minutes, the arm keeping its angle, on the wrist with a falling heart rate (twenty by day). It stops when you wake up and move around, take the watch off, put it on the charger, or after ten hours. A look at the watch or the phone does not stop it.
 
 Bedtime mode is the reliable way. The automatic start needs to see you fall asleep, so if you fall asleep right after putting the watch on, it may miss it.
 
@@ -68,7 +68,7 @@ Heart rate variability, measured at night while you lie still.
 
 **Skin temperature** (off by default): the skin temperature at your wrist while you sleep, once a minute. Uses little battery. The phone shows how it changes once three nights are recorded.
 
-**SpO2** (off by default): blood oxygen at most once an hour while you sleep, with about 15 seconds of red light. Uses a little battery; skipped when your arm moves.
+**SpO2** (off by default): blood oxygen every five minutes while you sleep and your arm is still, about 10 seconds of red light each, never during an HRV reading. Uses a little battery; skipped when your arm moves.
 
 Skin temperature and SpO2 need a permission only the watch can grant: switch them on once on the watch. After that they can be switched from the phone too.
 
