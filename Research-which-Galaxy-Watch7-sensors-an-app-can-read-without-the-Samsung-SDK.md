@@ -1,5 +1,5 @@
 **Status: research record, moved here from the OpenVitals repository with the watch app; the metric table is updated to what OpenWatch builds.** Companion to
-[wear-ppg-hrv.md](Research-spike-raw-PPG-and-HRV-on-the-watch-without-the-Samsung-Health-SDK). Answers the question "which raw sensors can an
+[wear-ppg-hrv.md](Research-spike-raw-PPG-and-HRV-on-the-watch-without-the-Samsung-Health-SDK); the same for a Pixel Watch 5 is [pixel-watch-sensor-map.md](Research-which-Pixel-Watch-5-sensors-an-app-can-read). Answers the question "which raw sensors can an
 ordinary app read on the watch?" The other two ways to read the watch, Health
 Services and the Samsung Health Platform, are in
 [samsung-health-and-privacy.md](Samsung-services-on-the-watch-sources-privacy-and-the-SDK).

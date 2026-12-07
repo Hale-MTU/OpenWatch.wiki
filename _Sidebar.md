@@ -34,6 +34,7 @@
 **Research**
 - [[Research spike: raw PPG and HRV on the watch without the Samsung Health SDK|Research-spike-raw-PPG-and-HRV-on-the-watch-without-the-Samsung-Health-SDK]]
 - [[Research: which Galaxy Watch7 sensors an app can read without the Samsung SDK|Research-which-Galaxy-Watch7-sensors-an-app-can-read-without-the-Samsung-SDK]]
+- [[Research: which Pixel Watch 5 sensors an app can read|Research-which-Pixel-Watch-5-sensors-an-app-can-read]]
 
 **Project**
 - [[Agents|Agents]]
