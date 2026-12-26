@@ -23,6 +23,7 @@
 - [[Watch: Automatic Activity Detection, More From The Sensors, Workout UI|Watch-Automatic-Activity-Detection-More-From-The-Sensors-Workout-UI]]
 
 **Releases**
+- [[OpenWatch 0.12.1|OpenWatch-0.12.1]]
 - [[OpenWatch 0.12.0|OpenWatch-0.12.0]]
 - [[OpenWatch 0.11.2|OpenWatch-0.11.2]]
 - [[OpenWatch 0.11.1|OpenWatch-0.11.1]]
